@@ -1,5 +1,3 @@
-# salon data and bookings
-# everything is stored in memory for now, so bookings disappear after restart (TODO: database)
 from datetime import date, datetime, time, timedelta
 
 SALON_NAME = "Demo Beauty"
@@ -16,12 +14,11 @@ MASTERS = {
     "iryna": {"name": "Ірина", "services": ["manicure"]},
 }
 
-WORK_START = 10  # 10:00
-WORK_END = 19    # last slot starts at 18:00
+WORK_START = 10
+WORK_END = 19
 DAYS_AHEAD = 7
-DAY_OFF = 6      # sunday (monday = 0)
+DAY_OFF = 6
 
-# (master_id, date, hour) -> booking
 bookings = {}
 
 
@@ -45,7 +42,6 @@ def free_hours(master_id, day, now=None):
     for hour in range(WORK_START, WORK_END):
         if (master_id, day, hour) in bookings:
             continue
-        # can't book the past (and leave at least an hour before the visit)
         if datetime.combine(day, time(hour)) < now + timedelta(hours=1):
             continue
         hours.append(hour)
@@ -53,7 +49,6 @@ def free_hours(master_id, day, now=None):
 
 
 def book(master_id, day, hour, service_id, client_name, phone, user_id):
-    # returns False if somebody took this slot while the user was choosing
     key = (master_id, day, hour)
     if key in bookings:
         return False

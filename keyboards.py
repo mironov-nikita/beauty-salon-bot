@@ -16,7 +16,7 @@ class MasterCb(CallbackData, prefix="mst"):
 
 
 class DateCb(CallbackData, prefix="day"):
-    day: str  # YYYY-MM-DD
+    day: str
 
 
 class HourCb(CallbackData, prefix="hr"):
@@ -30,7 +30,7 @@ class ConfirmCb(CallbackData, prefix="ok"):
 def services_kb():
     kb = InlineKeyboardBuilder()
     for s_id, s in SERVICES.items():
-        kb.button(text=f"{s['name']} — {s['price']} грн", callback_data=ServiceCb(service_id=s_id))
+        kb.button(text=f"{s['name']}, {s['price']} грн", callback_data=ServiceCb(service_id=s_id))
     kb.adjust(1)
     return kb.as_markup()
 
@@ -61,14 +61,14 @@ def hours_kb(hours):
 
 def confirm_kb():
     kb = InlineKeyboardBuilder()
-    kb.button(text="✅ Підтвердити", callback_data=ConfirmCb(yes=True))
-    kb.button(text="❌ Скасувати", callback_data=ConfirmCb(yes=False))
+    kb.button(text="Підтвердити", callback_data=ConfirmCb(yes=True))
+    kb.button(text="Скасувати", callback_data=ConfirmCb(yes=False))
     return kb.as_markup()
 
 
 def phone_kb():
     return ReplyKeyboardMarkup(
-        keyboard=[[KeyboardButton(text="📱 Надіслати номер", request_contact=True)]],
+        keyboard=[[KeyboardButton(text="Надіслати номер", request_contact=True)]],
         resize_keyboard=True,
         one_time_keyboard=True,
     )
