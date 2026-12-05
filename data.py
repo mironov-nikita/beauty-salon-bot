@@ -26,8 +26,15 @@ create table if not exists bookings (
     id integer primary key,
     master text, day text, hour integer,
     service text, name text, phone text, user_id integer,
+    reminded integer default 0,
     unique (master, day, hour)
 )""")
+try:
+    db.execute("alter table bookings add column reminded integer default 0")
+except sqlite3.OperationalError:
+    pass
+
+COLS = "id, master, day, hour, service, name, phone, user_id"
 
 
 def masters_for(s):
@@ -54,12 +61,15 @@ def free_hours(m, d, now=None):
     return res
 
 
-def book(m, d, h, s, name, phone, user_id):
+def book(m, d, h, s, name, phone, user_id, now=None):
+    now = now or datetime.now()
+    soon = datetime.combine(d, time(h)) <= now + timedelta(hours=2)
     try:
         with db:
             db.execute(
-                "insert into bookings (master, day, hour, service, name, phone, user_id) values (?,?,?,?,?,?,?)",
-                (m, d.isoformat(), h, s, name, phone, user_id),
+                "insert into bookings (master, day, hour, service, name, phone, user_id, reminded) "
+                "values (?,?,?,?,?,?,?,?)",
+                (m, d.isoformat(), h, s, name, phone, user_id, int(soon)),
             )
         return True
     except sqlite3.IntegrityError:
@@ -68,29 +78,47 @@ def book(m, d, h, s, name, phone, user_id):
 
 def rows(q, args):
     res = []
-    for id, m, d, h, s, name, phone in db.execute(q, args):
+    for id, m, d, h, s, name, phone, user_id in db.execute(q, args):
         res.append({"id": id, "master": m, "day": date.fromisoformat(d), "hour": h,
-                    "service": s, "name": name, "phone": phone})
+                    "service": s, "name": name, "phone": phone, "user_id": user_id})
     return res
 
 
 def user_bookings(user_id, today=None):
     today = today or date.today()
     return rows(
-        "select id, master, day, hour, service, name, phone from bookings "
-        "where user_id=? and day>=? order by day, hour",
+        f"select {COLS} from bookings where user_id=? and day>=? order by day, hour",
         (user_id, today.isoformat()),
     )
 
 
 def day_bookings(d):
     return rows(
-        "select id, master, day, hour, service, name, phone from bookings where day=? order by hour, master",
+        f"select {COLS} from bookings where day=? order by hour, master",
         (d.isoformat(),),
     )
 
 
-def cancel_booking(id, user_id):
+def cancel_booking(id, user_id=None):
+    b = rows(f"select {COLS} from bookings where id=?", (id,))
+    if not b or (user_id is not None and b[0]["user_id"] != user_id):
+        return None
     with db:
-        cur = db.execute("delete from bookings where id=? and user_id=?", (id, user_id))
-    return cur.rowcount > 0
+        db.execute("delete from bookings where id=?", (id,))
+    return b[0]
+
+
+def due_reminders(now=None, before=timedelta(hours=2)):
+    now = now or datetime.now()
+    days = (now.date().isoformat(), (now.date() + timedelta(days=1)).isoformat())
+    res = []
+    for b in rows(f"select {COLS} from bookings where reminded=0 and day in (?, ?)", days):
+        t = datetime.combine(b["day"], time(b["hour"]))
+        if now < t <= now + before:
+            res.append(b)
+    return res
+
+
+def mark_reminded(id):
+    with db:
+        db.execute("update bookings set reminded=1 where id=?", (id,))

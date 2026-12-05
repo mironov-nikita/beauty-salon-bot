@@ -31,6 +31,10 @@ class CancelCb(CallbackData, prefix="del"):
     id: int
 
 
+class AdminCancelCb(CallbackData, prefix="adel"):
+    id: int
+
+
 def services_kb():
     kb = InlineKeyboardBuilder()
     for s_id, s in SERVICES.items():
@@ -74,6 +78,14 @@ def my_kb(items):
     kb = InlineKeyboardBuilder()
     for b in items:
         kb.button(text=f"Скасувати {b['day']:%d.%m} {b['hour']}:00", callback_data=CancelCb(id=b["id"]))
+    kb.adjust(1)
+    return kb.as_markup()
+
+
+def admin_kb(items):
+    kb = InlineKeyboardBuilder()
+    for b in items:
+        kb.button(text=f"Скасувати {b['hour']}:00 {b['name']}", callback_data=AdminCancelCb(id=b["id"]))
     kb.adjust(1)
     return kb.as_markup()
 

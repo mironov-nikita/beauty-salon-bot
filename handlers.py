@@ -59,7 +59,8 @@ async def my_bookings(message: Message):
 
 @router.callback_query(kb.CancelCb.filter())
 async def cancel_my(call: CallbackQuery, callback_data: kb.CancelCb, bot: Bot):
-    if not cancel_booking(callback_data.id, call.from_user.id):
+    b = cancel_booking(callback_data.id, call.from_user.id)
+    if not b:
         await call.answer("Запис вже скасовано", show_alert=True)
         return
     await call.answer("Скасовано")
@@ -69,19 +70,38 @@ async def cancel_my(call: CallbackQuery, callback_data: kb.CancelCb, bot: Bot):
     else:
         await call.message.edit_text("Записів більше немає. Записатися можна через /book")
     if ADMIN_ID:
-        await bot.send_message(ADMIN_ID, f"Клієнт скасував запис #{callback_data.id}")
+        await bot.send_message(ADMIN_ID, f"Клієнт скасував запис: {short(b)}, {b['name']}, {b['phone']}")
+
+
+def today_text():
+    items = day_bookings(date.today())
+    if not items:
+        return "На сьогодні записів немає", None
+    lines = [f"Записи на {date.today():%d.%m}:"]
+    for b in items:
+        lines.append(f"{b['hour']}:00 {MASTERS[b['master']]['name']}: {SERVICES[b['service']]['name']}, {b['name']}, {b['phone']}")
+    return "\n".join(lines), kb.admin_kb(items)
 
 
 @router.message(Command("today"), F.from_user.id == ADMIN_ID)
 async def today(message: Message):
-    items = day_bookings(date.today())
-    if not items:
-        await message.answer("На сьогодні записів немає")
+    text, markup = today_text()
+    await message.answer(text, reply_markup=markup)
+
+
+@router.callback_query(kb.AdminCancelCb.filter(), F.from_user.id == ADMIN_ID)
+async def admin_cancel(call: CallbackQuery, callback_data: kb.AdminCancelCb, bot: Bot):
+    b = cancel_booking(callback_data.id)
+    if not b:
+        await call.answer("Запис вже скасовано", show_alert=True)
         return
-    lines = [f"Записи на {date.today():%d.%m}:"]
-    for b in items:
-        lines.append(f"{b['hour']}:00 {MASTERS[b['master']]['name']}: {SERVICES[b['service']]['name']}, {b['name']}, {b['phone']}")
-    await message.answer("\n".join(lines))
+    await call.answer("Скасовано")
+    text, markup = today_text()
+    await call.message.edit_text(text, reply_markup=markup)
+    try:
+        await bot.send_message(b["user_id"], f"На жаль, ваш запис скасовано салоном: {short(b)}. Записатися знову: /book")
+    except Exception:
+        pass
 
 
 @router.message(Command("book"))
@@ -177,3 +197,13 @@ def booking_text(data):
         f"Дата: {day:%d.%m} о {data['hour']}:00\n"
         f"Ім'я: {data['name']}"
     )
+
+
+@router.callback_query()
+async def old_button(call: CallbackQuery):
+    await call.answer("Ця кнопка вже не працює, почніть знову: /book", show_alert=True)
+
+
+@router.message()
+async def unknown(message: Message):
+    await message.answer("Не зрозумів. /book записатися, /my мої записи")
