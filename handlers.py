@@ -8,7 +8,8 @@ from aiogram.types import CallbackQuery, Message, ReplyKeyboardRemove
 
 import keyboards as kb
 from config import ADMIN_ID
-from data import MASTERS, SALON_NAME, SERVICES, available_dates, book, free_hours, user_bookings
+from data import (MASTERS, SALON_NAME, SERVICES, available_dates, book, cancel_booking, day_bookings,
+                  free_hours, user_bookings)
 
 router = Router()
 
@@ -42,15 +43,44 @@ async def cancel(message: Message, state: FSMContext):
     await message.answer("Добре, скасовано.", reply_markup=ReplyKeyboardRemove())
 
 
+def short(b):
+    return f"{b['day']:%d.%m} о {b['hour']}:00, {SERVICES[b['service']]['name']}, майстер {MASTERS[b['master']]['name']}"
+
+
 @router.message(Command("my"))
 async def my_bookings(message: Message):
     items = user_bookings(message.from_user.id)
     if not items:
         await message.answer("Записів поки немає. Записатися можна через /book")
         return
-    lines = ["Ваші записи:"]
-    for master_id, day, hour, b in items:
-        lines.append(f"{day:%d.%m} о {hour}:00, {SERVICES[b['service']]['name']}, майстер {MASTERS[master_id]['name']}")
+    text = "Ваші записи:\n" + "\n".join(short(b) for b in items)
+    await message.answer(text, reply_markup=kb.my_kb(items))
+
+
+@router.callback_query(kb.CancelCb.filter())
+async def cancel_my(call: CallbackQuery, callback_data: kb.CancelCb, bot: Bot):
+    if not cancel_booking(callback_data.id, call.from_user.id):
+        await call.answer("Запис вже скасовано", show_alert=True)
+        return
+    await call.answer("Скасовано")
+    items = user_bookings(call.from_user.id)
+    if items:
+        await call.message.edit_text("Ваші записи:\n" + "\n".join(short(b) for b in items), reply_markup=kb.my_kb(items))
+    else:
+        await call.message.edit_text("Записів більше немає. Записатися можна через /book")
+    if ADMIN_ID:
+        await bot.send_message(ADMIN_ID, f"Клієнт скасував запис #{callback_data.id}")
+
+
+@router.message(Command("today"), F.from_user.id == ADMIN_ID)
+async def today(message: Message):
+    items = day_bookings(date.today())
+    if not items:
+        await message.answer("На сьогодні записів немає")
+        return
+    lines = [f"Записи на {date.today():%d.%m}:"]
+    for b in items:
+        lines.append(f"{b['hour']}:00 {MASTERS[b['master']]['name']}: {SERVICES[b['service']]['name']}, {b['name']}, {b['phone']}")
     await message.answer("\n".join(lines))
 
 

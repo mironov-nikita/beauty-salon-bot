@@ -27,6 +27,10 @@ class ConfirmCb(CallbackData, prefix="ok"):
     yes: bool
 
 
+class CancelCb(CallbackData, prefix="del"):
+    id: int
+
+
 def services_kb():
     kb = InlineKeyboardBuilder()
     for s_id, s in SERVICES.items():
@@ -63,6 +67,14 @@ def confirm_kb():
     kb = InlineKeyboardBuilder()
     kb.button(text="Підтвердити", callback_data=ConfirmCb(yes=True))
     kb.button(text="Скасувати", callback_data=ConfirmCb(yes=False))
+    return kb.as_markup()
+
+
+def my_kb(items):
+    kb = InlineKeyboardBuilder()
+    for b in items:
+        kb.button(text=f"Скасувати {b['day']:%d.%m} {b['hour']}:00", callback_data=CancelCb(id=b["id"]))
+    kb.adjust(1)
     return kb.as_markup()
 
 
