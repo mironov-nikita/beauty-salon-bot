@@ -1,7 +1,7 @@
 import sqlite3
 from datetime import date, datetime, time, timedelta
 
-SALON_NAME = "Demo Beauty"
+SALON_NAME = "Beauty Room"
 
 SERVICES = {
     "haircut_women": {"name": "Жіноча стрижка", "price": 600},

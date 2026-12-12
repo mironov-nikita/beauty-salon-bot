@@ -30,7 +30,6 @@ async def start(message: Message, state: FSMContext):
     await message.answer(
         f'Привіт! Це бот салону краси "{SALON_NAME}". '
         "Тут можна записатися на стрижку або манікюр.\n\n"
-        "Салон вигаданий, бот зроблений як демо.\n\n"
         "/book записатися\n"
         "/my мої записи\n"
         "/cancel якщо передумали під час запису"
